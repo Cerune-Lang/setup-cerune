@@ -1,0 +1,24 @@
+name: Setup Cerune
+description: Install a published Cerune compiler kit and verify its SHA-256
+author: Cerune-Lang
+branding:
+  color: blue
+  icon: download
+inputs:
+  version:
+    description: Exact Cerune release, for example 0.11.0
+    required: true
+outputs:
+  version:
+    description: Verified compiler version
+  target:
+    description: Native target triple
+  sha256:
+    description: SHA-256 of the downloaded kit
+  kit:
+    description: Absolute path to the extracted kit
+  cerune:
+    description: Absolute path to the compiler
+runs:
+  using: node24
+  main: src/setup.cjs

@@ -1,0 +1,33 @@
+name: Verify Cerune kit
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: node --test test/setup.test.cjs
+      - id: compiler
+        uses: ./
+        with:
+          version: '0.11.0'
+      - name: Verify PATH, output variables and execution
+        env:
+          COMPILER: ${{ steps.compiler.outputs.cerune }}
+          DIGEST: ${{ steps.compiler.outputs.sha256 }}
+        run: node test/smoke.cjs

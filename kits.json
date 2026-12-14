@@ -1,0 +1,20 @@
+{
+  "0.11.0": {
+    "aarch64-apple-darwin": {
+      "size": 14881792,
+      "sha256": "68d4363832c14d2d7ff1b463780fc87435a1647513214cccedf41b83910275ef"
+    },
+    "aarch64-unknown-linux-gnu": {
+      "size": 16234834,
+      "sha256": "500f6a75a14ee535b5a7bb27a9e594ffd34c71f2982dc5a44d4759538bf169fc"
+    },
+    "x86_64-pc-windows-msvc": {
+      "size": 21517669,
+      "sha256": "624a702b7f455b45947fb4191dd9f7d0a96fcd8a19978fae44ee330525b923ab"
+    },
+    "x86_64-unknown-linux-gnu": {
+      "size": 24192585,
+      "sha256": "dd38cad9d773a5b60463f57dd7577d3c443325bcede2dddbcd90d78accb7348f"
+    }
+  }
+}
