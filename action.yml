@@ -6,7 +6,7 @@ branding:
   icon: download
 inputs:
   version:
-    description: Exact Cerune release, for example 0.11.0
+    description: Exact Cerune release, for example 0.12.0
     required: true
 outputs:
   version:
