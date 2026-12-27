@@ -1,6 +1,6 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {select, download, install} = require('../src/setup.cjs');
+const {select, download, install, checkVersion, extractKit} = require('../src/setup.cjs');
 const kits = require('../kits.json');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -42,6 +42,68 @@ test('refuse foreign redirects, excess data and corrupt archives before extracti
   assert.equal(calls,1);
   await assert.rejects(download(p,async () => new Response('long')), /size/);
   assert.throws(() => install(p, Buffer.from('bad'), {}), /SHA-256/);
+});
+
+test('use fixed tar paths and prefer /usr/bin/tar on Linux', () => {
+  const options = {cwd:'temp'};
+  for (const [platform, present, expected] of [
+    ['linux', true, '/usr/bin/tar'], ['linux', false, '/bin/tar'], ['darwin', false, '/usr/bin/tar'],
+  ]) {
+    const calls = [];
+    extractKit('archive', options, platform, (...args) => calls.push(args), (file, opts) => {
+      assert.equal(platform, 'linux');
+      assert.equal(file, '/usr/bin/tar');
+      assert.equal(opts.throwIfNoEntry, false);
+      return present ? {} : undefined;
+    });
+    assert.deepEqual(calls, [[expected, ['-xzf', 'archive'], options]]);
+  }
+});
+
+test('report missing Linux tar and never retry a failed extraction', () => {
+  for (const [present, failure] of [[false, {code:'ENOENT'}], [true, {code:'EACCES'}], [true, {status:2}]]) {
+    const calls = [];
+    const error = Object.assign(Error('private path'), failure);
+    const run = file => { calls.push(file); throw error; };
+    assert.throws(() => extractKit('archive', {}, 'linux', run, () => present ? {} : undefined), err => {
+      if (failure.status) return err === error;
+      assert.match(err.message, /^Kit extraction requires .*\/usr\/bin\/tar or \/bin\/tar/);
+      assert.doesNotMatch(err.message, /private/);
+      return true;
+    });
+    assert.deepEqual(calls, [present ? '/usr/bin/tar' : '/bin/tar']);
+  }
+});
+
+test('diagnose a missing GNU kit loader only after trying the verified compiler', () => {
+  for (const arch of ['x64', 'arm64']) {
+    const plan = select('0.12.0', 'linux', arch);
+    const options = {encoding:'utf8'};
+    checkVersion(plan, 'compiler', options, (file, args, opts) => {
+      assert.equal(file, 'compiler');
+      assert.deepEqual(args, ['--version']);
+      assert.equal(opts, options);
+      return 'cerune 0.12.0\n';
+    });
+    for (const failure of [{code:'ENOENT'}, {status:127}]) {
+      const run = () => { throw Object.assign(Error('private path'), failure, {stderr:'sensitive output'}); };
+      assert.throws(() => checkVersion(plan, 'compiler', options, run), err => {
+        assert.match(err.message, /^Kit compiler .*glibc ELF loader.*ubuntu-24\.04/);
+        assert.doesNotMatch(err.message, /private|sensitive/);
+        return true;
+      });
+    }
+  }
+});
+
+test('retain version checks and distinguish other launch failures', () => {
+  const linux = select('0.12.0', 'linux', 'x64');
+  assert.throws(() => checkVersion(linux, 'compiler', {}, () => 'cerune 0.11.0\n'), /version mismatch/);
+  for (const [plan, code] of [[linux, 'EACCES'], [linux, 'ETIMEDOUT'],
+    [select('0.12.0', 'darwin', 'arm64'), 'ENOENT'], [select('0.12.0', 'win32', 'x64'), 'ENOENT']]) {
+    const failure = Object.assign(Error('launch failure'), {code});
+    assert.throws(() => checkVersion(plan, 'compiler', {}, () => { throw failure; }), e => e === failure);
+  }
 });
 
 test('install the real kit in a directory with spaces', {skip:!process.env.CERUNE_TEST_ARCHIVE}, t => {

@@ -57,6 +57,34 @@ async function download(plan, request = fetch) {
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
+// execve can return ENOENT for a verified ELF file when its interpreter is absent.
+function checkVersion(plan, compiler, opts, run = execFileSync) {
+  let version;
+  try {
+    version = run(compiler, ['--version'], opts).trim();
+  } catch (error) {
+    if (plan.target.endsWith('-linux-gnu') && (error.code === 'ENOENT' || error.status === 127)) {
+      throw Error('Kit compiler failed to start. Check the glibc ELF loader and shared libraries in the job environment, or use a glibc Linux runner such as ubuntu-24.04.');
+    }
+    throw error;
+  }
+  if (version !== 'cerune ' + plan.version) throw Error('Compiler version mismatch');
+}
+
+function extractKit(archive, opts, platform = process.platform, run = execFileSync, stat = fs.statSync) {
+  let tar = platform === 'win32' ? path.join(process.env.SystemRoot, 'System32', 'tar.exe') : '/usr/bin/tar';
+  // Minimal Linux images can provide only the BusyBox applet at /bin/tar.
+  if (platform === 'linux' && !stat(tar, {throwIfNoEntry:false})) tar = '/bin/tar';
+  try {
+    run(tar, ['-xzf', archive], opts);
+  } catch (error) {
+    if (platform === 'linux' && (error.code === 'ENOENT' || error.code === 'EACCES')) {
+      throw Error('Kit extraction requires an executable tar at /usr/bin/tar or /bin/tar. Check the Linux job environment.');
+    }
+    throw error;
+  }
+}
+
 function install(plan, bytes, env) {
   if (bytes.length !== plan.size || digest(bytes) !== plan.sha256) {
     throw Error('Kit size or SHA-256 mismatch');
@@ -74,17 +102,14 @@ function install(plan, bytes, env) {
   const cerune = path.join(kit, exe);
   try {
     fs.writeFileSync(archive, bytes, {flag:'wx'});
-    const tar = windows ? path.join(process.env.SystemRoot, 'System32', 'tar.exe') : '/usr/bin/tar';
     const opts = {cwd:dir, timeout:30000, stdio:['ignore', 'pipe', 'pipe'], encoding:'utf8'};
-    execFileSync(tar, ['-xzf', archive], opts);
+    extractKit(archive, opts);
     fs.unlinkSync(archive);
     const record = JSON.parse(fs.readFileSync(path.join(kit, 'cerune-kit.json'),'utf8'));
     if (record.schema !== 'cerune-kit-v1' || record.version !== plan.version ||
         record.target !== plan.target || !fs.lstatSync(cerune).isFile() ||
         digest(fs.readFileSync(cerune)) !== record.files[exe]) throw Error('Kit manifest mismatch');
-    if (execFileSync(cerune, ['--version'], opts).trim() !== 'cerune ' + plan.version) {
-      throw Error('Compiler version mismatch');
-    }
+    checkVersion(plan, cerune, opts);
     const result = {version:plan.version, target:plan.target, sha256:plan.sha256, kit, cerune};
     fs.appendFileSync(output, Object.entries(result).map(([k,v]) => k+'='+v+'\n').join(''));
     fs.appendFileSync(addPath, kit+'\n');
@@ -106,4 +131,4 @@ if (require.main === module) main().catch(error => {
   console.error('::error::' + (known.test(error.message) ? error.message : 'Could not fetch or install the verified Cerune kit'));
   process.exitCode = 1;
 });
-module.exports = {select, download, install};
+module.exports = {select, download, install, checkVersion, extractKit};
