@@ -15,8 +15,10 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025, macos-15]
-        version: ['0.12.0']
+        version: ['0.13.0']
         include:
+          - runner: ubuntu-24.04
+            version: '0.12.0'
           - runner: ubuntu-24.04
             version: '0.11.0'
     runs-on: ${{ matrix.runner }}

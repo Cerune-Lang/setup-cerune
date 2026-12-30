@@ -34,5 +34,23 @@
       "size": 25266180,
       "sha256": "b32ede7c739352f6bcb1277ce30f822b61a6e96ad259bb4e296458ab1678b068"
     }
+  },
+  "0.13.0": {
+    "aarch64-apple-darwin": {
+      "size": 16294745,
+      "sha256": "8baf708ff7ca450a7da67001aedcbe7ee54617774488f719f72f9d88ed21cb4e"
+    },
+    "aarch64-unknown-linux-gnu": {
+      "size": 17750116,
+      "sha256": "87551a3c53a76cc214480553455897982667b4e2116836b890576f261e93b931"
+    },
+    "x86_64-pc-windows-msvc": {
+      "size": 23065206,
+      "sha256": "73c470f28968e6b513163f53cb452c2309287858613e1ab5d30368117419fc39"
+    },
+    "x86_64-unknown-linux-gnu": {
+      "size": 25838904,
+      "sha256": "06043b2019fdd3571da61e92010ffe19a6ed85ea9741c261c24fc0ea3015865d"
+    }
   }
 }
