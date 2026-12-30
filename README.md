@@ -2,7 +2,7 @@
 
 日本語 | [English](README.en.md)
 
-GitHub Actions で [Cerune の公開版](https://github.com/Cerune-Lang/Cerune/releases/tag/v0.12.0) を使います。Rust でコンパイラをビルドする時間を省けます。
+GitHub Actions で [Cerune の公開版](https://github.com/Cerune-Lang/Cerune/releases/tag/v0.13.0) を使います。Rust でコンパイラをビルドする時間を省けます。
 
 ```yaml
 permissions:
@@ -16,15 +16,21 @@ jobs:
           persist-credentials: false
       - uses: Cerune-Lang/setup-cerune@main
         with:
-          version: '0.12.0'
+          version: '0.13.0'
       - run: cerune run hello.ceru
 ```
 
-`hello.ceru` をプロジェクトのファイルに置き換え、継続して使うときは `@main` を確認済みのコミット SHA に固定します。`version` は `0.12.0` と `v0.12.0` のどちらでも指定できます。過去の実行を再現する場合は `0.11.0` も選べます。Linux glibc（x64・arm64）、Windows x64、macOS Apple Silicon に対応します。
+リポジトリのルートに `print("Hello, Cerune!");` と書いた `hello.ceru` を置くと、最後のステップで `Hello, Cerune!` と表示されます。自分のアプリを試すときはファイル名を置き換えてください。
 
-公開キット → [サイズと SHA-256 の照合](kits.json) → 一時フォルダに展開 → 同梱された情報で実行ファイルと版を確認 → PATH に追加
+## バージョンと実行環境を選ぶ
 
-出力は `version`、`target`、`sha256`、`kit`（ディレクトリ）、`cerune`（実行ファイル）です。毎回新しい場所に展開します。GitHub の公開配布先への HTTPS 接続と OS 付属の tar を使います。未登録の版と OS はインストール前にエラーになります。
+`version` には、使うアクションの [kits.json](kits.json) に登録された版を指定します。`0.13.0` と `v0.13.0` は同じ版を指します。過去の実行を再現するには `0.12.0` または `0.11.0` を指定します。継続して使うときは、`@main` の `main` を、必要な版が登録されていることを確認したコミットの SHA に置き換えます。
+
+`No reviewed kit for this version and target` と表示されたら、指定したコミットの `kits.json` にその版と対象があるか確認してください。
+
+Linux glibc（x64・ARM64）、Windows x64、macOS Apple Silicon に対応します。どの OS でも、GitHub の公開配布先から HTTPS でキットを取得し、サイズと SHA-256 を照合します。OS 付属の `tar` で新しい一時フォルダーに展開し、同梱の目録、実行ファイルのハッシュ、`cerune --version` の表示を確認してからキットを `PATH` に追加します。
+
+後続のステップでは `version`（先頭の `v` を除いた版）、`target`（対象の OS と CPU を表す名前）、`sha256`（キットのハッシュ）、`kit`（展開先）、`cerune`（実行ファイルの絶対パス）を出力として参照できます。
 
 ## Linux でキットの展開や起動に失敗したとき
 
@@ -36,4 +42,6 @@ jobs:
 
 ## 動作確認と更新
 
-`node --test test/setup.test.cjs` で入力の検証、転送先、サイズ、改変の検出を試せます。`CERUNE_TEST_VERSION=0.12.0` と `CERUNE_TEST_ARCHIVE`（公式キットのパス）を設定すると展開と4経路も検査します。版を追加する際は [配布手順](https://github.com/Cerune-Lang/Cerune/blob/master/docs/distribution/compiler/README.md) に従って公開されたキットのサイズとハッシュを照合し、対応ホストで CI を通してください。開発中のコンパイラや追加機能が必要なジョブは引き続きソースからビルドします。
+`node --test test/setup.test.cjs` で版と対象の選択、ダウンロードの転送先、サイズ、改変の検出を試せます。実際のキットを試すときは、`CERUNE_TEST_VERSION` に `0.13.0` などの版番号、`CERUNE_TEST_ARCHIVE` に手元の OS と CPU に合う公式キットのパスを設定し、同じコマンドを実行します。空白を含むパスに展開し、HIR・MIR・SSA・VM のすべてで `水色` と表示されることを確認します。
+
+新しい版を追加するときは、[配布手順](https://github.com/Cerune-Lang/Cerune/blob/master/docs/distribution/compiler/README.md)に従って公開された `cerune-kit-<version>-<target>.tar.gz` を 4 種類とも取得します。同名の `.sha256` と照合し、各アーカイブのバイト数と SHA-256 を `kits.json` に追加します。[CI](.github/workflows/check.yml) は新しい版を 4 環境で、旧版を Ubuntu x64 で検査します。開発中の機能や追加のビルド設定が必要なジョブではソースをビルドします。
